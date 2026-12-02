@@ -2,6 +2,7 @@
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { Tender, MsmeProfile } from "@/lib/mockData";
+import { retrieveTenderContext } from "@/lib/rag";
 
 // Gemma 4 31B outputs its reasoning chain before the actual answer.
 // The reasoning ends with checklist items like "• Kannada script? Yes."
@@ -32,7 +33,12 @@ export type ChatMessage = {
   text: string;
 };
 
-function buildSystemPrompt(tender: Tender, msme: MsmeProfile, lang: "en" | "kn" = "en"): string {
+function buildSystemPrompt(
+  tender: Tender,
+  msme: MsmeProfile,
+  lang: "en" | "kn" = "en",
+  ragExcerpts: string[] = []
+): string {
   return `You are Tender Copilot, a helpful assistant for Indian MSMEs navigating government tenders.
 
 OUTPUT FORMAT — NON-NEGOTIABLE:
@@ -70,7 +76,7 @@ Mandatory documents: ${tender.requirements_json.mandatory_docs.join(", ")}
 MSME: ${msme.company_name} | Domain: ${msme.domain_category} | Turnover: ₹${msme.turnover_lakhs}L | Experience: ${msme.years_in_business}yr | Certs: ${msme.certifications.join(", ") || "None"}
 Turnover eligible: ${msme.turnover_lakhs >= tender.requirements_json.min_turnover_lakhs || tender.startup_exemption ? "YES" : "NO"} | Experience eligible: ${msme.years_in_business >= tender.requirements_json.min_years || tender.startup_exemption ? "YES" : "NO"}
 Missing certs: ${tender.requirements_json.certifications.filter(c => !msme.certifications.includes(c)).join(", ") || "None"}
-${lang === "kn" ? "\nIMPORTANT: You MUST respond entirely in Kannada (ಕನ್ನಡ) script. Every word of your answer must be in Kannada." : ""}`;
+${ragExcerpts.length > 0 ? `\nRELEVANT TENDER EXCERPTS (use these to ground your answer in the actual document):\n${ragExcerpts.map((ex, i) => `[Excerpt ${i + 1}]\n${ex}`).join("\n\n")}\n` : ""}${lang === "kn" ? "\nIMPORTANT: You MUST respond entirely in Kannada (ಕನ್ನಡ) script. Every word of your answer must be in Kannada." : ""}`;
 }
 
 export async function sendTenderChatMessage(
@@ -89,8 +95,13 @@ export async function sendTenderChatMessage(
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
-      model: "gemma-4-31b-it",
-      systemInstruction: buildSystemPrompt(tender, msme, lang),
+      model: "gemini-2.5-flash",
+      systemInstruction: buildSystemPrompt(
+        tender,
+        msme,
+        lang,
+        await retrieveTenderContext(tender.id, messages[messages.length - 1]?.text ?? "", 5)
+      ),
     });
 
     const history = messages.slice(0, -1).map((m) => ({

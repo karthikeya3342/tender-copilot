@@ -2,6 +2,7 @@
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { Tender } from "@/lib/mockData";
+import { indexTenderDocument } from "@/lib/rag";
 
 export async function analyzeTenderPdf(
   fileBase64: string,
@@ -12,7 +13,7 @@ export async function analyzeTenderPdf(
 
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemma-4-31b-it" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = `You are an expert at extracting structured information from Indian government tender documents.
 
@@ -72,6 +73,13 @@ If the uploaded file does not appear to be a tender document, still return your 
           : [],
       },
     };
+
+    if (mimeType === "application/pdf") {
+      const ragResult = await indexTenderDocument(tender.id, fileBase64);
+      if (ragResult.error) {
+        console.warn("[analyzePdf] RAG indexing skipped/failed:", ragResult.error);
+      }
+    }
 
     return { tender };
   } catch (err) {
