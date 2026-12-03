@@ -10,15 +10,19 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@langchain/textsplitters": "^1.0.2",
+    "@llamaindex/liteparse": "^2.21.5",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",
     "clsx": "^2.1.1",
     "lucide-react": "^1.14.0",
+    "minisearch": "^7.2.0",
     "next": "16.2.6",
     "pdf-parse": "^2.4.5",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

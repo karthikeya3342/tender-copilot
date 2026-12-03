@@ -1,6 +1,9 @@
 "use server";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { z } from "zod";
+import { getGeminiModel, extractJsonBlock } from "@/features/shared/geminiClient";
+import { extractPdfText } from "@/features/shared/pdfText";
+import { matchMandatoryDocsLocal } from "@/features/compliance/docMatcher";
 
 export type ComplianceResult = {
   pass: boolean;
@@ -8,20 +11,36 @@ export type ComplianceResult = {
   missing: string[];
 };
 
+const ComplianceSchema = z.object({
+  found: z.array(z.string()).default([]),
+  missing: z.array(z.string()).optional(),
+});
+
 export async function checkDocumentCompliance(
   fileBase64: string,
   mimeType: string,
   mandatoryDocs: string[]
 ): Promise<ComplianceResult> {
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
-  if (!apiKey) {
+  // Fast local NLP check for text PDFs (no LLM call)
+  if (mimeType === "application/pdf") {
+    try {
+      const text = await extractPdfText(fileBase64);
+      if (text.length > 50) {
+        const { found, missing } = matchMandatoryDocsLocal(text, mandatoryDocs);
+        return { pass: missing.length === 0, found, missing };
+      }
+    } catch (err) {
+      console.warn("[compliance] Local NLP check failed, falling back to Gemini:", err);
+    }
+  }
+
+  // Fallback to Gemini Vision for scanned PDFs or images
+  const model = getGeminiModel();
+  if (!model) {
     return { pass: false, found: [], missing: mandatoryDocs };
   }
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemma-4-31b-it" });
-
     const prompt = `You are a compliance checker for Indian government tender bid documents.
 
 Analyze the uploaded document and determine which of these mandatory documents are present:
@@ -38,20 +57,13 @@ Rules:
       prompt,
     ]);
 
-    const text = result.response.text().trim();
-    const jsonStr = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-    if (!jsonStr || jsonStr.length < 2) throw new Error("No JSON in Gemini response");
+    const jsonStr = extractJsonBlock(result.response.text().trim());
+    const parsed = ComplianceSchema.parse(JSON.parse(jsonStr));
+    const missing = parsed.missing ?? mandatoryDocs.filter((d) => !parsed.found.includes(d));
 
-    const parsed = JSON.parse(jsonStr) as { found?: string[]; missing?: string[] };
-    const found: string[] = Array.isArray(parsed.found) ? parsed.found : [];
-    const missing: string[] = Array.isArray(parsed.missing)
-      ? parsed.missing
-      : mandatoryDocs.filter((d) => !found.includes(d));
-
-    return { pass: missing.length === 0, found, missing };
+    return { pass: missing.length === 0, found: parsed.found, missing };
   } catch (err) {
     console.error("[compliance] Gemini error:", err);
-    // Fail open with all docs missing so user knows something went wrong
     return { pass: false, found: [], missing: mandatoryDocs };
   }
 }

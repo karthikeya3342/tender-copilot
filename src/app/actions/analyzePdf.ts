@@ -1,20 +1,44 @@
 "use server";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { z } from "zod";
 import { Tender } from "@/lib/mockData";
-import { indexTenderDocument } from "@/lib/rag";
+import { getGeminiModel, extractJsonBlock } from "@/features/shared/geminiClient";
+import { indexTenderDocument } from "@/features/rag";
+
+const ExtractedTenderSchema = z.object({
+  title: z.string().default("Uploaded Tender"),
+  domain: z.string().default("Other"),
+  issuer: z.string().default("Unknown Authority"),
+  estimated_value_lakhs: z.coerce.number().default(0),
+  deadline: z.string().default("See document"),
+  startup_exemption: z.boolean().default(false),
+  nit_number: z.string().nullable().default(null),
+  summary: z.string().default("No summary extracted."),
+  requirements_json: z
+    .object({
+      min_turnover_lakhs: z.coerce.number().default(0),
+      min_years: z.coerce.number().default(0),
+      emd_lakhs: z.coerce.number().default(0),
+      certifications: z.array(z.string()).default([]),
+      mandatory_docs: z.array(z.string()).default([]),
+    })
+    .default({
+      min_turnover_lakhs: 0,
+      min_years: 0,
+      emd_lakhs: 0,
+      certifications: [],
+      mandatory_docs: [],
+    }),
+});
 
 export async function analyzeTenderPdf(
   fileBase64: string,
   mimeType: string
 ): Promise<{ tender: Tender | null; error?: string }> {
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
-  if (!apiKey) return { tender: null, error: "GOOGLE_AI_API_KEY not configured" };
+  const model = getGeminiModel();
+  if (!model) return { tender: null, error: "GOOGLE_AI_API_KEY not configured" };
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-
     const prompt = `You are an expert at extracting structured information from Indian government tender documents.
 
 Analyze the uploaded tender PDF and extract the following information. Return ONLY a valid JSON object with no markdown fences, no explanation.
@@ -45,33 +69,12 @@ If the uploaded file does not appear to be a tender document, still return your 
       prompt,
     ]);
 
-    const text = result.response.text().trim();
-    const jsonStr = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-    if (!jsonStr || jsonStr.length < 2) throw new Error("Gemini returned no JSON");
-
-    const parsed = JSON.parse(jsonStr);
+    const jsonStr = extractJsonBlock(result.response.text().trim());
+    const parsed = ExtractedTenderSchema.parse(JSON.parse(jsonStr));
 
     const tender: Tender = {
       id: `custom-${Date.now()}`,
-      nit_number: parsed.nit_number ?? null,
-      title: parsed.title || "Uploaded Tender",
-      domain: parsed.domain || "Other",
-      issuer: parsed.issuer || "Unknown Authority",
-      estimated_value_lakhs: Number(parsed.estimated_value_lakhs) || 0,
-      deadline: parsed.deadline || "See document",
-      startup_exemption: Boolean(parsed.startup_exemption),
-      summary: parsed.summary || "No summary extracted.",
-      requirements_json: {
-        min_turnover_lakhs: Number(parsed.requirements_json?.min_turnover_lakhs) || 0,
-        min_years: Number(parsed.requirements_json?.min_years) || 0,
-        emd_lakhs: Number(parsed.requirements_json?.emd_lakhs) || 0,
-        certifications: Array.isArray(parsed.requirements_json?.certifications)
-          ? parsed.requirements_json.certifications
-          : [],
-        mandatory_docs: Array.isArray(parsed.requirements_json?.mandatory_docs)
-          ? parsed.requirements_json.mandatory_docs
-          : [],
-      },
+      ...parsed,
     };
 
     if (mimeType === "application/pdf") {

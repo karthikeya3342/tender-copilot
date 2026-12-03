@@ -1,4 +1,4 @@
-import { PDFParse } from "pdf-parse";
+import { extractPdfText } from "@/features/shared/pdfText";
 import { chunkText } from "./chunker";
 import { embedBatch, embedText } from "./embeddings";
 import { saveChunks, searchChunks, TenderChunk } from "./store";
@@ -13,12 +13,8 @@ export async function indexTenderDocument(
   if (!apiKey) return { chunkCount: 0, error: "GOOGLE_AI_API_KEY not configured" };
 
   try {
-    const buffer = Buffer.from(fileBase64, "base64");
-    const parser = new PDFParse({ data: buffer });
-    const pdfData = await parser.getText();
-    await parser.destroy();
-
-    const rawChunks = chunkText(pdfData.text || "");
+    const rawText = await extractPdfText(fileBase64);
+    const rawChunks = await chunkText(rawText);
     if (rawChunks.length === 0) {
       return { chunkCount: 0, error: "No text extracted from PDF" };
     }
@@ -51,7 +47,7 @@ export async function retrieveTenderContext(
 
   try {
     const queryEmbedding = await embedText(query, apiKey);
-    return await searchChunks(tenderId, queryEmbedding, topK);
+    return await searchChunks(tenderId, queryEmbedding, topK, query);
   } catch (err) {
     console.error("[rag] retrieveTenderContext error:", err);
     return [];

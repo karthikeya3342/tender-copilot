@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cosineSimilarity } from "./embeddings";
+import { rankChunksBM25, reciprocalRankFusion } from "./hybridSearch";
 
 export interface TenderChunk {
   chunkIndex: number;
@@ -69,7 +70,8 @@ export async function saveChunks(tenderId: string, chunks: TenderChunk[]): Promi
 export async function searchChunks(
   tenderId: string,
   queryEmbedding: number[],
-  topK = 5
+  topK = 5,
+  queryText = ""
 ): Promise<string[]> {
   if (isSupabaseConfigured()) {
     try {
@@ -95,11 +97,19 @@ export async function searchChunks(
   const chunks = await loadChunksLocal(tenderId);
   if (!chunks || chunks.length === 0) return [];
 
-  const scored = chunks.map((chunk) => ({
-    content: chunk.content,
-    score: cosineSimilarity(queryEmbedding, chunk.embedding),
-  }));
+  const semantic = chunks
+    .map((chunk) => ({
+      chunkIndex: chunk.chunkIndex,
+      content: chunk.content,
+      score: cosineSimilarity(queryEmbedding, chunk.embedding),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topK * 2);
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, topK).map((item) => item.content);
+  if (!queryText.trim()) {
+    return semantic.slice(0, topK).map((item) => item.content);
+  }
+
+  const lexical = rankChunksBM25(chunks, queryText, topK * 2);
+  return reciprocalRankFusion(semantic, lexical, topK);
 }

@@ -1,8 +1,8 @@
 "use server";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { DEFAULT_CHAT_MODEL, getGeminiModel } from "@/features/shared/geminiClient";
 import { Tender, MsmeProfile } from "@/lib/mockData";
-import { retrieveTenderContext } from "@/lib/rag";
+import { retrieveTenderContext } from "@/features/rag";
 
 // Gemma 4 31B outputs its reasoning chain before the actual answer.
 // The reasoning ends with checklist items like "• Kannada script? Yes."
@@ -85,24 +85,30 @@ export async function sendTenderChatMessage(
   msme: MsmeProfile,
   lang: "en" | "kn" = "en"
 ): Promise<{ text: string; error?: string }> {
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
-  if (!apiKey || apiKey === "your_google_ai_studio_key_here") {
+  const latestQuery = messages[messages.length - 1]?.text ?? "";
+  const ragExcerpts = await retrieveTenderContext(tender.id, latestQuery, 5);
+  const model = getGeminiModel(
+    DEFAULT_CHAT_MODEL,
+    buildSystemPrompt(tender, msme, lang, ragExcerpts)
+  );
+  if (!model) {
+
     return {
       text: "⚠️ Google AI API key not configured. Add GOOGLE_AI_API_KEY to your .env.local file to enable the chatbot.",
     };
   }
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
-      systemInstruction: buildSystemPrompt(
-        tender,
-        msme,
-        lang,
-        await retrieveTenderContext(tender.id, messages[messages.length - 1]?.text ?? "", 5)
-      ),
-    });
+
+
+
+
+
+
+
+
+
+
 
     const history = messages.slice(0, -1).map((m) => ({
       role: m.role,

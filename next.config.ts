@@ -6,6 +6,7 @@ if (process.env.NODE_ENV === "development") {
 }
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@llamaindex/liteparse"],
   experimental: {
     serverActions: {
       bodySizeLimit: "20mb",
