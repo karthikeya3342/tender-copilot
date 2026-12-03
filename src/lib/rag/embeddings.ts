@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const EMBEDDING_MODEL = "text-embedding-004";
+const EMBEDDING_MODEL = "gemini-embedding-001";
 
 export async function embedText(text: string, apiKey: string): Promise<number[]> {
   const genAI = new GoogleGenerativeAI(apiKey);

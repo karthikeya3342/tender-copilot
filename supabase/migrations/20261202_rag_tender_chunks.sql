@@ -7,7 +7,7 @@ create table if not exists public.tender_chunks (
   tender_id text not null,
   chunk_index int not null,
   content text not null,
-  embedding vector(768) not null,
+  embedding vector(3072) not null,
   created_at timestamptz not null default now()
 );
 
@@ -16,7 +16,7 @@ create index if not exists idx_tender_chunks_tender_id
 
 -- Cosine similarity search RPC
 create or replace function public.match_tender_chunks(
-  query_embedding vector(768),
+  query_embedding vector(3072),
   match_tender_id text,
   match_count int default 5
 )
