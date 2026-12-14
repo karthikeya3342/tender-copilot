@@ -10,7 +10,7 @@ import { Tender, MsmeProfile } from "@/lib/mockData";
 import { ClayButton } from "@/components/ui/ClayButton";
 import { DropZone } from "@/components/DropZone";
 import { sendTenderChatMessage, ChatMessage } from "@/app/actions/tenderChat";
-import { checkDocumentCompliance, ComplianceResult } from "@/app/actions/compliance";
+import type { ComplianceResult } from "@/app/actions/compliance";
 import { generateDetailedSummary, TenderAnalysis } from "@/app/actions/detailedSummary";
 import { CreateBidModal } from "@/components/CreateBidModal";
 import { useLang } from "@/lib/LanguageContext";
@@ -292,7 +292,16 @@ export function AnalysisModal({ tender, msmeProfile, onClose }: AnalysisModalPro
     reader.onload = () => {
       const base64 = (reader.result as string).split(",")[1];
       startTransition(async () => {
-        const result = await checkDocumentCompliance(base64, file.type || "application/pdf", tender.requirements_json.mandatory_docs);
+        const res = await fetch("/api/compliance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileBase64: base64,
+            mimeType: file.type || "application/pdf",
+            mandatoryDocs: tender.requirements_json.mandatory_docs,
+          }),
+        });
+        const result: ComplianceResult = await res.json();
         setComplianceResult(result);
         setComplianceState("done");
       });

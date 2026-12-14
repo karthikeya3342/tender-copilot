@@ -6,7 +6,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { DropZone } from "@/components/DropZone";
 import { ClayButton } from "@/components/ui/ClayButton";
 import { publishTender } from "@/app/actions/tenders";
-import { analyzeTenderPdf } from "@/app/actions/analyzePdf";
+import type { Tender as AnalyzedTender } from "@/lib/mockData";
 import { Database } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 
@@ -96,7 +96,12 @@ export default function AdminClient({ stats, recentTenders }: Props) {
           reader.readAsDataURL(item.file);
         });
 
-        const { tender, error: aiErr } = await analyzeTenderPdf(base64, item.file.type || "application/pdf");
+        const res = await fetch("/api/analyze-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileBase64: base64, mimeType: item.file.type || "application/pdf" }),
+        });
+        const { tender, error: aiErr } = (await res.json()) as { tender: AnalyzedTender | null; error?: string };
         if (aiErr || !tender) throw new Error(aiErr ?? "AI extraction failed");
 
         const result = await publishTender({
@@ -144,7 +149,12 @@ export default function AdminClient({ stats, recentTenders }: Props) {
       setPipelineState("ai");
 
       startTransition(async () => {
-        const { tender, error } = await analyzeTenderPdf(base64, mimeType);
+        const res = await fetch("/api/analyze-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileBase64: base64, mimeType }),
+        });
+        const { tender, error } = (await res.json()) as { tender: AnalyzedTender | null; error?: string };
         if (error || !tender) {
           setPipelineError(error ?? "AI could not extract tender data from this file.");
           setPipelineState("idle");
