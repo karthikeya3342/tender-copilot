@@ -11,7 +11,7 @@
     "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
     "build": "npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=frontend",
     "lint": "eslint .",
-    "type-check": "npm run type-check --workspace=shared && npm run type-check --workspace=backend && npm run type-check --workspace=frontend",
+    "type-check": "npm run build --workspace=shared && npm run type-check --workspace=shared && npm run type-check --workspace=backend && npm run type-check --workspace=frontend",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\" --ignore-path .gitignore",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,css}\" --ignore-path .gitignore",
     "test": "npm run test --workspace=backend"

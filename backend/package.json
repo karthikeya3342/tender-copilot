@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@langchain/core": "^1.0.0",
     "@langchain/textsplitters": "^1.0.2",
     "@llamaindex/liteparse": "^2.21.5",
     "@supabase/supabase-js": "^2.105.4",
@@ -22,7 +23,7 @@
     "helmet": "^8.1.0",
     "minisearch": "^7.2.0",
     "pdf-parse": "^2.4.5",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -32,6 +33,6 @@
     "@types/supertest": "^6.0.2",
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",
-    "vitest": "^3.0.8"
+    "vitest": "^5.1.2"
   }
 }
