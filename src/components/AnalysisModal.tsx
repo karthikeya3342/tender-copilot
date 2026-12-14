@@ -98,12 +98,20 @@ export function AnalysisModal({ tender, msmeProfile, onClose }: AnalysisModalPro
 
   // Load detailed analysis on mount
   useEffect(() => {
-    setAnalysisLoading(true);
-    startAnalysisTransition(async () => {
-      const result = await generateDetailedSummary(tender, msmeProfile, lang);
-      setAnalysis(result);
-      setAnalysisLoading(false);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setAnalysisLoading(true);
+      startAnalysisTransition(async () => {
+        const result = await generateDetailedSummary(tender, msmeProfile, lang);
+        if (!active) return;
+        setAnalysis(result);
+        setAnalysisLoading(false);
+      });
     });
+    return () => {
+      active = false;
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tender.id, lang]);
 
@@ -122,9 +130,6 @@ export function AnalysisModal({ tender, msmeProfile, onClose }: AnalysisModalPro
         setTranslatedTitle(tt);
         setTranslatedOverview(to);
       });
-    } else {
-      setTranslatedTitle(null);
-      setTranslatedOverview(null);
     }
   }, [lang, analysis, tender.title, tender.summary, translate]);
 
