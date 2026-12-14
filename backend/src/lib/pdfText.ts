@@ -1,4 +1,3 @@
-import { LiteParse } from "@llamaindex/liteparse";
 import { PDFParse } from "pdf-parse";
 import { logger } from "./logger.js";
 
@@ -6,6 +5,7 @@ export async function extractPdfText(fileBase64: string): Promise<string> {
   const buffer = Buffer.from(fileBase64, "base64");
 
   try {
+    const { LiteParse } = await import("@llamaindex/liteparse");
     const liteParser = new LiteParse({
       ocrEnabled: true,
       ocrBackend: "ocria-nano",
@@ -15,7 +15,7 @@ export async function extractPdfText(fileBase64: string): Promise<string> {
     const text = (result.text || "").trim();
     if (text.length > 0) return text;
   } catch (err) {
-    logger.warn("LiteParse failed, falling back to pdf-parse", {
+    logger.warn("LiteParse failed or unavailable, falling back to pdf-parse", {
       reason: err instanceof Error ? err.message : "unknown",
     });
   }
