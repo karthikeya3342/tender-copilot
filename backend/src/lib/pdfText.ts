@@ -1,5 +1,18 @@
-import { PDFParse } from "pdf-parse";
 import { logger } from "./logger.js";
+
+function ensurePdfJsGlobals(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.DOMMatrix === "undefined") {
+    g.DOMMatrix = class DOMMatrix {
+      a = 1;
+      b = 0;
+      c = 0;
+      d = 1;
+      e = 0;
+      f = 0;
+    };
+  }
+}
 
 export async function extractPdfText(fileBase64: string): Promise<string> {
   const buffer = Buffer.from(fileBase64, "base64");
@@ -20,6 +33,8 @@ export async function extractPdfText(fileBase64: string): Promise<string> {
     });
   }
 
+  ensurePdfJsGlobals();
+  const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: buffer });
   try {
     const data = await parser.getText();
