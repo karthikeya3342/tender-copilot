@@ -1,6 +1,6 @@
 "use server";
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getGeminiModel } from "@/features/shared/geminiClient";
 import { Tender, MsmeProfile } from "@/lib/mockData";
 
 export type TenderAnalysis = {
@@ -39,12 +39,13 @@ export async function generateDetailedSummary(
     tips: `• Read the full tender document on the official portal\n• Prepare all mandatory documents in advance\n• Submit before the deadline: ${tender.deadline}`,
   };
 
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
-  if (!apiKey) return fallback;
+  const model = getGeminiModel();
+  if (!model) return fallback;
+
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemma-4-31b-it" });
+
+
 
     const prompt = `You are an expert government tender analyst helping Indian MSMEs.
 

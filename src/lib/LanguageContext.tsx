@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { createContext, useContext, useSyncExternalStore, ReactNode, useCallback } from "react";
 
 export type Lang = "en" | "kn";
 
@@ -184,17 +184,30 @@ const Ctx = createContext<LanguageCtx>({
   translate: async (t) => t,
 });
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("en");
+const LANG_STORAGE_KEY = "tc_lang";
+const langListeners = new Set<() => void>();
 
-  useEffect(() => {
-    const saved = localStorage.getItem("tc_lang") as Lang | null;
-    if (saved === "en" || saved === "kn") setLangState(saved);
-  }, []);
+function subscribeLang(listener: () => void) {
+  langListeners.add(listener);
+  return () => langListeners.delete(listener);
+}
+
+function getLangSnapshot(): Lang {
+  if (typeof window === "undefined") return "en";
+  const saved = localStorage.getItem(LANG_STORAGE_KEY);
+  return saved === "kn" ? "kn" : "en";
+}
+
+function getServerLangSnapshot(): Lang {
+  return "en";
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getServerLangSnapshot);
 
   const setLang = (l: Lang) => {
-    setLangState(l);
-    localStorage.setItem("tc_lang", l);
+    localStorage.setItem(LANG_STORAGE_KEY, l);
+    langListeners.forEach((listener) => listener());
   };
 
   const translate = useCallback(

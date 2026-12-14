@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { TenderCard } from "@/components/TenderCard";
 import { DropZone } from "@/components/DropZone";
 import { AnalysisModal } from "@/components/AnalysisModal";
-import { analyzeTenderPdf } from "@/app/actions/analyzePdf";
+import type { Tender as AnalyzedTender } from "@/lib/mockData";
 import { Database } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/LanguageContext";
@@ -39,7 +39,12 @@ export default function DashboardClient({ msmeProfile, tenders, bookmarkedIds }:
       const mimeType = file.type || "application/pdf";
 
       startPdfTransition(async () => {
-        const { tender, error } = await analyzeTenderPdf(base64, mimeType);
+        const res = await fetch("/api/analyze-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileBase64: base64, mimeType }),
+        });
+        const { tender, error } = (await res.json()) as { tender: AnalyzedTender | null; error?: string };
         setPdfAnalyzing(false);
         if (error || !tender) {
           setPdfError(error ?? "Could not extract tender data from this file.");

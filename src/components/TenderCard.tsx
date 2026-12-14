@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import { Bookmark, Flame, Calendar, IndianRupee, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
 import { ClayButton } from "@/components/ui/ClayButton";
 import { cn } from "@/lib/utils";
@@ -62,9 +63,15 @@ export function TenderCard({ tender, mode, msmeProfile, onAnalyze, bookmarked = 
   const { t } = useLang();
   const eligibility = mode === "msme" ? getEligibility(tender, msmeProfile) : null;
 
-  const daysLeft = Math.ceil(
-    (new Date(tender.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-  );
+  const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setDaysLeft(
+        Math.ceil((new Date(tender.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+      );
+    }, 0);
+    return () => clearTimeout(id);
+  }, [tender.deadline]);
 
   return (
     <div className="clay-card bg-white p-5 flex flex-col gap-4 hover:scale-[1.005] transition-transform duration-200">
@@ -79,7 +86,7 @@ export function TenderCard({ tender, mode, msmeProfile, onAnalyze, bookmarked = 
               </span>
             )}
             <span className="clay-badge px-2.5 py-1 bg-[#F3EFFF] text-[#7C6FF7]">{tender.domain}</span>
-            {daysLeft <= 14 && daysLeft > 0 && (
+            {daysLeft !== null && daysLeft <= 14 && daysLeft > 0 && (
               <span className="clay-badge px-2.5 py-1 bg-[#FEF2F2] text-[#EF4444]">⚡ {daysLeft}d left</span>
             )}
           </div>
